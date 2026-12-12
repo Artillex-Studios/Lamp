@@ -489,7 +489,7 @@ final class CommandParser {
                         return parseCommandAnnotations(container, method, reader)
                                 .stream()
                                 .map(CommandPath::toRealString)
-                                .map(v -> defaultPath.replace(S_INHERIT_PARENT_PATH, v))
+                                .<String>map(v -> defaultPath.replace(S_INHERIT_PARENT_PATH, v))
                                 .map(CommandPath::parse);
                     } else
                         return Stream.of(CommandPath.parse(defaultPath));
