@@ -30,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import revxrsal.commands.bukkit.Version;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -269,7 +270,7 @@ public enum MinecraftArgumentType {
     TEMPLATE_ROTATION("TemplateRotationArgument");
 
     private @Nullable ArgumentType<?> argumentType;
-    private @Nullable Constructor<? extends ArgumentType> argumentConstructor;
+    private @Nullable Constructor<?> argumentConstructor;
     private final Class<?>[] parameters;
 
     MinecraftArgumentType(String name, Class<?>... parameters) {
@@ -281,11 +282,15 @@ public enum MinecraftArgumentType {
             return;
         }
         try {
-            argumentConstructor = argumentClass.asSubclass(ArgumentType.class).getDeclaredConstructor(parameters);
+            if (Version.getServerVersion().isNewerThanOrEqualTo(Version.v26_4)) {
+                argumentConstructor = argumentClass.asSubclass(Class.forName("net.minecraft.commands.arguments.SerializableArgument")).getDeclaredConstructor(parameters);
+            } else {
+                argumentConstructor = argumentClass.asSubclass(ArgumentType.class).getDeclaredConstructor(parameters);
+            }
             if (!argumentConstructor.isAccessible())
                 argumentConstructor.setAccessible(true);
             if (parameters.length == 0) {
-                argumentType = argumentConstructor.newInstance();
+                argumentType = asArgumentType(argumentConstructor.newInstance());
             } else {
                 argumentType = null;
             }
@@ -345,7 +350,7 @@ public enum MinecraftArgumentType {
             throw new IllegalArgumentException("Argument type '" + name().toLowerCase() + "' is not available on this version.");
         if (argumentType != null && arguments.length == 0)
             return (ArgumentType<T>) argumentType;
-        return argumentConstructor.newInstance(arguments);
+        return (ArgumentType<T>) asArgumentType(argumentConstructor.newInstance(arguments));
     }
 
     /**
@@ -365,6 +370,22 @@ public enum MinecraftArgumentType {
                 Arrays.stream(parameters).map(Class::getName).collect(Collectors.joining(", ")) + ". Use #create() instead.");
     }
 
+    private ArgumentType<?> asArgumentType(Object object) {
+        if (Version.getServerVersion().isNewerThanOrEqualTo(Version.v26_4)) {
+            try {
+                Class<?> aClass = Class.forName("net.minecraft.commands.arguments.SerializableArgument");
+                Method toBrigadier = aClass.getDeclaredMethod("toBrigadier");
+                return (ArgumentType<?>) toBrigadier.invoke(object);
+            } catch (Exception exception) {
+                System.out.println("Couldn't convert to argumenttype!");
+                exception.printStackTrace();
+                return null;
+            }
+        }
+
+        return (ArgumentType<?>) object;
+    }
+
     /**
      * Creates an instance of this argument type, wrapped in an optional.
      *
@@ -378,7 +399,7 @@ public enum MinecraftArgumentType {
             return Optional.empty();
         if (argumentType != null && arguments.length == 0)
             return Optional.of((ArgumentType<T>) argumentType);
-        return Optional.of(argumentConstructor.newInstance(arguments));
+        return Optional.of((ArgumentType<T>) asArgumentType(argumentConstructor.newInstance(arguments)));
     }
 
     private static @Nullable Class<?> resolveArgumentClass(String name) {
