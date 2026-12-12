@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 
 public enum Version {
+    v26_4(778, "v26_4", Arrays.asList("26.4", "26.4.1")),
     v26_3(777, "v26_3", Collections.singletonList("26.3")),
     v26_2(776, "v26_2", Collections.singletonList("26.2")),
     v26_1(775, "v26_1", Arrays.asList("26.1", "26.1.1")),
